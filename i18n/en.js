@@ -77,6 +77,7 @@ I18N.en = {
     'neuron.logsShort': 'logs',
     'neuron.bottlesShort': 'bottles',
     'neuron.addUp': 'add up',
+    'neuron.knob': 'knob',
     'neuron.carries': 'raft carries',
     'neuron.floatsShort': 'floats!',
     'neuron.sinksShort': 'sinks!',

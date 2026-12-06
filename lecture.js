@@ -599,12 +599,15 @@ ctl.neuron = (() => {
   }
   ids.forEach(i => $('#' + i).addEventListener('input', read)); read(); langHooks.push(read);
   let clock = 0;
-  function knob(c, x, y, r, val, max, label) {
+  function knob(c, x, y, r, val, max, label, above) {
     dot(c, x, y, r, P.bg); c.strokeStyle = P.ink; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
     const a = -Math.PI * 1.25 + val / max * Math.PI * 1.5;
     c.strokeStyle = P.tomato; c.lineWidth = 4; c.lineCap = 'round'; line(c, x, y, x + Math.cos(a) * r * .75, y + Math.sin(a) * r * .75);
     dot(c, x, y, 4, P.ink);
-    T(c, label, x, y + r + 18, 15, P.ink, 'center');
+    // the top dial has its labels above it, the bottom one below, so that they don't collide
+    const d = above ? -1 : 1, near = y + d * (r + (above ? 8 : 18)), far = near + d * 17;
+    T(c, t('neuron.knob'), x, above ? far : near, 12, P.soft, 'center', 600);
+    T(c, label, x, above ? near : far, 15, P.ink, 'center');
   }
   return {
     frame(dt) {
@@ -623,7 +626,7 @@ ctl.neuron = (() => {
           if (Math.hypot(x - p.x, y - p.y) > ir && Math.hypot(x - N.x, y - N.y) > nr) dot(c, x, y, 4, s < .5 ? p.col : P.tomato);
         }
         const kx = p.x + (N.x - p.x) * .5, ky = p.y + (N.y - p.y) * .5;
-        knob(c, kx, ky, Math.min(22, w * .04), p.k, p.max, `× ${fmt(p.k)} kg`);
+        knob(c, kx, ky, Math.min(22, w * .04), p.k, p.max, `× ${fmt(p.k)} kg`, i === 0);
         dot(c, p.x, p.y, ir, p.col);
         T(c, String(p.n), p.x, p.y + 1, ir * .9, i ? '#fff' : '#1c2340', 'center', 600, 'middle');
         fitT(c, p.lab, p.x, p.y + ir + 18, (p.x - 4) * 2, 14, P.ink, 'center');
