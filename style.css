@@ -1,0 +1,90 @@
+/* VOICE: warm, playful and patient, like a parent explaining at the kitchen table
+   IDEA: a picture book of number machines and a foggy valley you walk down
+   PICTURE: big live canvases: machines that crunch numbers, a ball hiking downhill, a network learning
+   COLOUR and TYPE: white paper, navy ink, tomato ball, cobalt machines, sunflower sparks; Fredoka + Nunito
+   LAYOUT: one slide per screen, words on the left, the live picture on the right, controls under it */
+
+:root{color-scheme:light dark;
+  --bg:light-dark(#fffefa,#11152a);--ink:light-dark(#1c2340,#eef0fb);--soft:light-dark(#596080,#a9b0cf);
+  --line:light-dark(#e6e2d6,#2c3354);--card:light-dark(#f5f1e6,#1a1f38);
+  --tomato:light-dark(#e84a26,#ff7a5c);--blue:light-dark(#2457d6,#7aa0ff);--sun:#ffc23c;--grass:light-dark(#2f8f52,#4cc074)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0 0 .45em}
+h1{font-size:clamp(38px,6vw,68px)}
+h2{font-size:clamp(30px,3.4vw,46px)}
+h3{font-size:21px;margin-bottom:.3em}
+p{margin:0 0 .8em;max-width:36em}
+b{font-weight:800}
+
+.top{display:flex;align-items:center;gap:16px;padding:10px max(3vw,16px);border-bottom:2px solid var(--line)}
+.brand{font:600 19px Fredoka,sans-serif;white-space:nowrap}
+.part{color:var(--soft);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{flex:1;height:10px;background:var(--line);border-radius:9px;overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;width:0;background:var(--tomato);border-radius:9px;transition:width .35s}
+@media(max-width:600px){.brand{display:none}}
+
+.deck{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.deck:focus,.slide:focus{outline:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;
+  padding:clamp(20px,3vw,44px) max(4vw,16px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+  gap:clamp(20px,3vw,48px);align-items:center;align-content:center}
+.slide.one{grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto}
+@media(max-width:900px){.slide{grid-template-columns:minmax(0,1fr);align-content:start}}
+
+.kicker{font:600 15px Fredoka,sans-serif;color:var(--tomato);margin-bottom:6px}
+.say{font-size:clamp(17px,1.4vw,19px)}
+.fig{position:relative;height:clamp(300px,60vh,620px);border-radius:22px;background:var(--card);overflow:hidden}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.fig.tall{height:clamp(340px,66vh,680px)}
+.fig.short{height:clamp(260px,46vh,460px)}
+@media(max-width:900px){.fig,.fig.tall,.fig.short{height:clamp(280px,56vh,460px)}}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+button{font:600 16px/1 Fredoka,Nunito,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;
+  border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--card)}
+button.go{background:var(--tomato);border-color:var(--tomato);color:#fff}
+button.go:hover{filter:brightness(1.08)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+.num{font:600 28px Fredoka,sans-serif;min-width:2.2em;text-align:center}
+
+.readout{font-size:17px;background:var(--card);border-radius:16px;padding:12px 16px;margin-top:14px}
+.readout:empty{display:none}
+.io{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.io li{font:600 18px Fredoka,sans-serif;background:var(--card);border-radius:12px;padding:6px 12px;white-space:nowrap}
+.sliders{display:grid;gap:4px;margin-top:10px}
+.sl{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.6em;align-items:center;gap:10px;font-weight:700}
+.sl output{font:600 20px Fredoka,sans-serif;text-align:right}
+input[type=range]{width:100%;height:44px;accent-color:var(--tomato);margin:0}
+@media(max-width:600px){.sl{grid-template-columns:7.5em minmax(0,1fr) 2.4em;font-size:15px}}
+
+table{border-collapse:collapse;margin:8px 0;font-size:16px}
+th,td{padding:6px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:700;color:var(--soft);font-size:14px}
+td.ok{color:var(--grass);font-weight:800}td.bad{color:var(--tomato);font-weight:800}
+.tw{overflow-x:auto}
+
+details.notes{margin-top:18px;border-top:2px dashed var(--line);padding-top:4px;font-size:15px;color:var(--soft);max-width:38em}
+details.notes summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details.notes p{margin:0 0 .6em}
+
+.parts{list-style:none;padding:0;margin:18px 0;display:grid;gap:10px}
+.parts li{display:flex;gap:14px;align-items:baseline;font-size:18px}
+.parts span{font:600 30px Fredoka,sans-serif;color:var(--tomato);width:1.1em;flex:none}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:10px 0 20px}
+@media(max-width:900px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:22px;padding:22px}
+.card .big{font:600 40px Fredoka,sans-serif;line-height:1;margin-bottom:10px}
+.card:nth-child(1) .big{color:var(--blue)}.card:nth-child(2) .big{color:var(--tomato)}.card:nth-child(3) .big{color:var(--grass)}
+
+.bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px max(3vw,16px);border-top:2px solid var(--line)}
+.count{font:600 17px Fredoka,sans-serif;color:var(--soft)}
+@media(prefers-reduced-motion:reduce){.deck{scroll-behavior:auto}.bar i{transition:none}}

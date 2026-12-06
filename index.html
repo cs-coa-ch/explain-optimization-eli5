@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Computers Learn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">How computers learn</div>
+  <div class="part" id="part">Welcome</div>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+</header>
+
+<main class="deck" id="deck">
+
+<!-- ============ WELCOME ============ -->
+<section class="slide" id="start" data-part="Welcome">
+  <div>
+    <h1>How does a computer learn?</h1>
+    <p class="say">A little lecture in three parts. You will feed number machines, kick a ball, walk down a valley in thick fog, and watch a tiny computer brain learn all by itself.</p>
+    <ol class="parts">
+      <li><span>1</span><div><b>Functions</b>: number machines</div></li>
+      <li><span>2</span><div><b>Optimization</b>: finding the lowest point</div></li>
+      <li><span>3</span><div><b>Neural networks</b>: machines that turn their own knobs</div></li>
+    </ol>
+    <p>Press <b>Next</b> or the <b>→</b> arrow key to start.</p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Every slide has a live picture. Let your son press the buttons; ask him what he expects before he presses. The only maths used is +, −, × and ÷.</p>
+      <p>The ball on the right is the hero of the whole lecture: it keeps hopping downhill until it finds the bottom. By the end he will know why that is how computers learn.</p>
+    </details>
+  </div>
+  <div class="fig"><canvas id="cv-start" aria-label="A ball with eyes hops down into a valley"></canvas></div>
+</section>
+
+<!-- ============ PART 1: FUNCTIONS ============ -->
+<section class="slide" id="machine" data-part="Part 1 · Functions">
+  <div>
+    <div class="kicker">Part 1 · Functions</div>
+    <h2>A function is a number machine</h2>
+    <p class="say">You put a number <b>in</b>. The machine follows its <b>rule</b>. A new number comes <b>out</b>.</p>
+    <p class="say">The same number in always gives the same number out. That's all a function is!</p>
+    <p>Pick a rule, choose a number, and press <b>Put it in!</b></p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Ask: “If I put in 4, what comes out?” before pressing. Then let him check with the machine.</p>
+      <p>The “× itself” machine is worth a look: 10 goes in, 100 comes out. Remember it, it comes back later.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig"><canvas id="cv-machine" aria-label="A number machine with a conveyor belt"></canvas></div>
+    <div class="controls">
+      <button data-rule="0" aria-pressed="true">× 2, then + 1</button>
+      <button data-rule="1" aria-pressed="false">+ 10</button>
+      <button data-rule="2" aria-pressed="false">× itself</button>
+    </div>
+    <div class="controls">
+      <button id="m-minus" aria-label="Smaller number">−</button>
+      <span class="num" id="m-num" aria-live="polite">3</span>
+      <button id="m-plus" aria-label="Bigger number">+</button>
+      <button class="go" id="m-go">Put it in!</button>
+    </div>
+    <ul class="io" id="m-io" aria-label="What went in and what came out"></ul>
+  </div>
+</section>
+
+<section class="slide" id="guess" data-part="Part 1 · Functions">
+  <div>
+    <div class="kicker">Part 1 · Functions</div>
+    <h2>Guess the secret rule</h2>
+    <p class="say">This machine hides its rule. Watch what goes in and what comes out:</p>
+    <div class="tw"><table>
+      <tr><th>Goes in</th><td>1</td><td>2</td><td>3</td><td>5</td></tr>
+      <tr><th>Comes out</th><td>1</td><td>4</td><td>7</td><td>13</td></tr>
+    </table></div>
+    <p>Which rule is hiding inside?</p>
+    <div class="controls">
+      <button data-guess="a">+ 3</button>
+      <button data-guess="b">× 3, then − 2</button>
+      <button data-guess="c">× 2, then + 1</button>
+    </div>
+    <div class="tw" id="g-out"></div>
+    <p class="readout" id="g-msg"></p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>This is the big secret of the whole lecture: <b>learning</b> means seeing examples of “in” and “out” and finding the rule. A neural network plays exactly this guessing game, just with millions of examples.</p>
+      <p>Let him try the wrong rules first. A rule that is right for one example can still be wrong for others.</p>
+    </details>
+  </div>
+  <div class="fig"><canvas id="cv-guess" aria-label="A mystery machine with a question mark"></canvas></div>
+</section>
+
+<section class="slide" id="picture" data-part="Part 1 · Functions">
+  <div>
+    <div class="kicker">Part 1 · Functions</div>
+    <h2>Every function can draw a picture</h2>
+    <p class="say">Put 0, 1, 2, 3 … into the machine. For each number, draw a dot: go <b>right</b> by what goes in, go <b>up</b> by what comes out.</p>
+    <p class="say">Lots of dots close together make a line.</p>
+    <p>Now try the second machine. It measures <b>how far the number is from 5</b>, then multiplies that <b>by itself</b>. 2 is 3 away from 5, and 3 × 3 = 9. Its picture is a <b>valley</b>. Remember it!</p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>The second function is (x − 5)², but we avoid negative numbers by saying “distance from 5, times itself”.</p>
+      <p>Ask: “Which number gives the smallest answer?” (5, because it is 0 away from 5, and 0 × 0 = 0.) That question is what Part 2 is about.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig"><canvas id="cv-picture" aria-label="Dots appear on a graph and become a line or a valley"></canvas></div>
+    <div class="controls">
+      <button data-plot="0" aria-pressed="true">× 2, then + 1</button>
+      <button data-plot="1" aria-pressed="false">distance to 5, × itself</button>
+      <button id="p-again">Draw again</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PART 2: OPTIMIZATION ============ -->
+<section class="slide" id="kick" data-part="Part 2 · Optimization">
+  <div>
+    <div class="kicker">Part 2 · Optimization</div>
+    <h2>Optimization means finding the best number</h2>
+    <p class="say">Kick the ball into the goal! Too soft and it lands short. Too hard and it flies past.</p>
+    <p class="say">How far you miss depends on how hard you kick. So the miss is a <b>function</b>: strength goes in, miss comes out.</p>
+    <p><b>Optimization</b> means finding the input that makes the output as <b>small</b> as possible. Can you find the strength that misses by 0? Watch the dots on the miss chart: what shape do they make?</p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>The ball lands at strength × 2 metres. Don't tell him; let him discover it. Then press “Move the goal” and see whether he gets faster.</p>
+      <p>The dots on the miss chart make a V. Low point of the V = best kick. Every optimization problem looks for the low point of some picture.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig tall"><canvas id="cv-kick" aria-label="A ball is kicked toward a goal; a chart records the misses"></canvas></div>
+    <div class="sliders">
+      <label class="sl" for="k-str">How hard?<input type="range" id="k-str" min="1" max="12" step="0.5" value="4"><output id="k-val">4</output></label>
+    </div>
+    <div class="controls">
+      <button class="go" id="k-go">Kick!</button>
+      <button id="k-move">Move the goal</button>
+    </div>
+    <p class="readout" id="k-msg" aria-live="polite">The goal is 14 m away. Pick a strength and kick!</p>
+  </div>
+</section>
+
+<section class="slide" id="hiker" data-part="Part 2 · Optimization">
+  <div>
+    <div class="kicker">Part 2 · Optimization</div>
+    <h2>The foggy valley trick</h2>
+    <p class="say">Pretend the valley picture is a real landscape and you stand on it in thick fog. You want to reach the lowest point, but you can't see it.</p>
+    <p class="say">The trick: <b>feel the ground with both feet</b>. Step toward the foot that is lower. Steep ground means a big difference, so take a big step. Flat ground means you are at the bottom!</p>
+    <div class="readout" id="h-info" aria-live="polite"></div>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>This is <b>gradient descent</b>, the algorithm behind almost all machine learning. The “difference between the feet” is the slope (the gradient); the step is the difference × 0.75.</p>
+      <p>Let him do the first steps by hand: read the two heights, subtract, decide left or right. Then press “Keep walking”.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig"><canvas id="cv-hiker" aria-label="A ball walks downhill in fog, step by step"></canvas></div>
+    <div class="controls">
+      <button class="go" id="h-step">Take one step</button>
+      <button id="h-auto" aria-pressed="false">Keep walking</button>
+      <button id="h-new">Drop me somewhere new</button>
+      <button id="h-fog" aria-pressed="true">Fog</button>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="steps" data-part="Part 2 · Optimization">
+  <div>
+    <div class="kicker">Part 2 · Optimization</div>
+    <h2>How big should the steps be?</h2>
+    <p class="say"><b>Tiny steps:</b> you get there, but it takes forever.</p>
+    <p class="say"><b>Good steps:</b> quick and safe.</p>
+    <p class="say"><b>Giant steps:</b> you jump over the bottom, higher and higher, until you fly away!</p>
+    <p class="say"><b>Two valleys:</b> walking downhill can land you in a small valley, and you never see the deeper one.</p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Choosing the step size (“learning rate”) is a real everyday problem for people who train neural networks. The two-valley picture is a “local minimum”.</p>
+      <p>Ask: “How could the walker escape the small valley?” (Start somewhere else, or sometimes take a random jump. Real computers do both.)</p>
+    </details>
+  </div>
+  <div class="fig tall"><canvas id="cv-steps" aria-label="Four valleys: tiny, good and giant steps, and a landscape with two valleys"></canvas></div>
+</section>
+
+<!-- ============ PART 3: NEURAL NETWORKS ============ -->
+<section class="slide" id="neuron" data-part="Part 3 · Neural networks">
+  <div>
+    <div class="kicker">Part 3 · Neural networks</div>
+    <h2>A neuron: a tiny function with knobs</h2>
+    <p class="say">The scouts build a raft to cross the stream. How much weight will it carry? It has <b>logs</b> and empty <b>plastic bottles</b> tied underneath.</p>
+    <p class="say">A neuron multiplies each number by its own <b>knob</b> and adds everything up. Here the knobs are <b>kg each log carries</b> and <b>kg each bottle carries</b>.</p>
+    <p>A scout with a backpack weighs about <b>40 kg</b>. Will the raft float? Turn the knobs: thick logs carry more than thin ones. <b>The knobs are what a neuron learns.</b></p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Knobs are called <b>weights</b>. Brain cells inspired this idea: they collect signals from other cells and add them up.</p>
+      <p>The bottle knob is real physics: a 1.5-litre bottle under water can hold up about 1.5 kg. Ask him: what is the cheapest raft that still carries a scout? Fewer logs and more bottles? And how could we find out how much one log really carries? That question is the next slide.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig short"><canvas id="cv-neuron" aria-label="Number of logs and bottles flow through knobs into a neuron which adds up how much the raft carries"></canvas></div>
+    <div class="sliders">
+      <label class="sl" for="n-sun">Logs<input type="range" id="n-sun" min="0" max="8" step="1" value="4"><output id="n-sun-v">4</output></label>
+      <label class="sl" for="n-fr">Bottles<input type="range" id="n-fr" min="0" max="20" step="1" value="6"><output id="n-fr-v">6</output></label>
+      <label class="sl" for="n-ka">kg per log<input type="range" id="n-ka" min="0" max="10" step="1" value="8"><output id="n-ka-v">8</output></label>
+      <label class="sl" for="n-kb">kg per bottle<input type="range" id="n-kb" min="0" max="3" step="0.5" value="1.5"><output id="n-kb-v">1.5</output></label>
+    </div>
+    <p class="readout" id="n-calc" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="slide" id="learn" data-part="Part 3 · Neural networks">
+  <div>
+    <div class="kicker">Part 3 · Neural networks</div>
+    <h2>Learning means turning the knobs downhill</h2>
+    <p class="say">How much does one log really carry? The scouts test it: they tie test rafts from 1, 2, 4 and 5 logs, put them in the stream, and pile on stones until the raft sinks. Then they weigh the stones. The neuron guesses: <b>kg carried = logs × knob</b>.</p>
+    <p class="say">We measure how wrong its guesses are: each miss <b>× itself</b>, then the average. That <b>wrongness</b> is a function of the knob, and look: its picture is a valley! So we use the foggy valley trick on the knob.</p>
+    <div class="tw" id="l-table"></div>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Wrongness is the “loss” (here mean squared error). Why multiply a miss by itself? Big misses count a lot, and it makes a smooth valley without needing negative numbers.</p>
+      <p>Example with knob 2: misses 6, 12, 24, 30 → × itself: 36, 144, 576, 900 → add up 1656 → ÷ 4 = 414.</p>
+      <p>Real tests would not give exactly 8, 16, 32 and 40 kg; logs differ. The neuron would still find the knob that is least wrong overall, which is the whole point of measuring wrongness.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig tall"><canvas id="cv-learn" aria-label="Left: the neuron's guesses and the stone tests. Right: the wrongness valley with the knob as a ball"></canvas></div>
+    <div class="sliders">
+      <label class="sl" for="l-k">Knob<input type="range" id="l-k" min="0" max="14" step="0.1" value="2"><output id="l-kv">2</output></label>
+    </div>
+    <div class="controls">
+      <button class="go" id="l-step">Learn one step</button>
+      <button id="l-auto" aria-pressed="false">Keep learning</button>
+      <button id="l-new">Forget everything</button>
+    </div>
+    <p class="readout" id="l-msg" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="slide" id="network" data-part="Part 3 · Neural networks">
+  <div>
+    <div class="kicker">Part 3 · Neural networks</div>
+    <h2>Many neurons make a network</h2>
+    <p class="say">Connect neurons in rows: what comes out of one row goes into the next. <b>Every line has its own knob.</b></p>
+    <p class="say">This small network has 3 × 5 + 5 × 5 + 5 × 2 = <b>50 knobs</b>. Networks that recognise photos have millions. Chatbots have billions!</p>
+    <p>Wrongness now depends on all the knobs: a valley with millions of directions. We can't draw it, but the trick still works: <b>wiggle each knob a tiny bit, see if wrongness goes up or down, and turn every knob a little bit downhill.</b> Repeat thousands of times.</p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Blue lines are knobs that add, orange lines are knobs that take away; thicker means a bigger knob number. Real networks also squash each neuron's output a little, so that stacking rows gives curvy decisions, not just straight lines.</p>
+      <p>Computers don't really wiggle every knob one by one (that would be slow); a clever shortcut called backpropagation finds all the “downhill” directions at once. The idea is the same.</p>
+    </details>
+  </div>
+  <div class="fig"><canvas id="cv-network" aria-label="A network of neurons with signals flowing from left to right"></canvas></div>
+</section>
+
+<section class="slide" id="demo" data-part="Part 3 · Neural networks">
+  <div>
+    <div class="kicker">Part 3 · Neural networks</div>
+    <h2>Watch a network learn</h2>
+    <p class="say">Blue fish and red fish live in a lake. The network gets the position of each fish and must guess its colour. The background shows its guess for every spot.</p>
+    <p class="say">At first its 105 knobs are random, so it guesses badly. Press <b>Start learning</b>: it walks downhill on wrongness, step after step.</p>
+    <p>Tap the lake to add your own fish, then see if it learns them too.</p>
+    <p class="readout" id="d-msg" aria-live="off"></p>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>This is a real neural network (2 inputs, two rows of 8 neurons, 1 output) trained live in the browser with gradient descent. Nothing is faked.</p>
+      <p>“Four corners” is harder: one neuron alone could never do it, since one neuron can only draw one straight line. Ask him to watch the wrongness line drop.</p>
+    </details>
+  </div>
+  <div>
+    <div class="fig tall"><canvas id="cv-demo" aria-label="Coloured dots on a lake; the background colour shows the network's guess"></canvas></div>
+    <div class="controls">
+      <button class="go" id="d-run">Start learning</button>
+      <button id="d-new">New brain</button>
+      <button data-pat="lake" aria-pressed="true">Lake</button>
+      <button data-pat="corners" aria-pressed="false">Four corners</button>
+      <button data-pat="islands" aria-pressed="false">Two islands</button>
+    </div>
+    <div class="controls">
+      <span>Tap adds:</span>
+      <button data-paint="1" aria-pressed="true">Blue fish</button>
+      <button data-paint="0" aria-pressed="false">Red fish</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RECAP ============ -->
+<section class="slide one" id="recap" data-part="What we learned">
+  <div>
+    <h2>What we learned</h2>
+    <div class="cards">
+      <div class="card"><div class="big">Function</div><p>A number machine: number in, number out. Its picture can look like a landscape with hills and valleys.</p></div>
+      <div class="card"><div class="big">Optimization</div><p>Finding the input that gives the smallest output: feel which way is downhill, take a step, repeat.</p></div>
+      <div class="card"><div class="big">Neural network</div><p>A big function full of knobs. Learning means turning the knobs downhill until the wrongness is as small as possible.</p></div>
+    </div>
+    <h3>Things to think about</h3>
+    <ul class="say">
+      <li>What else could a neuron decide? Which numbers would have to go in?</li>
+      <li>Why are giant steps a bad idea? Why are tiny steps a bad idea too?</li>
+      <li>When you learned to ride a bike, did you also get “less wrong” a little bit at a time?</li>
+    </ul>
+    <details class="notes"><summary>Notes for the grown-up</summary>
+      <p>Next steps if he is hooked: let him invent his own neuron (inputs, knobs, decision) on paper, or go back to the fish lake and try to confuse the network with tricky fish.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer class="bottom">
+  <button id="prev">← Back</button>
+  <span class="count" id="count">1 / 12</span>
+  <button class="go" id="next">Next →</button>
+</footer>
+
+<script src="lecture.js"></script>
+</body>
+</html>
