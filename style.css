@@ -24,6 +24,10 @@ b{font-weight:800}
 .brand{font:600 19px Fredoka,sans-serif;white-space:nowrap}
 .part{color:var(--soft);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar{flex:1;height:10px;background:var(--line);border-radius:9px;overflow:hidden;min-width:60px}
+.lang-menu{font:600 15px Nunito,sans-serif;min-height:40px;padding:0 10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);flex:none;max-width:16em}
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.langs button{min-height:40px;padding:0 14px;font-size:15px;border-color:var(--line)}
+.langs button[aria-pressed=true]{border-color:var(--ink)}
 .bar i{display:block;height:100%;width:0;background:var(--tomato);border-radius:9px;transition:width .35s}
 @media(max-width:600px){.brand{display:none}}
 

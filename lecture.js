@@ -7,6 +7,45 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TAU = Math.PI * 2;
 
+// ---------- languages ----------
+// I18N.<code> comes from i18n/<code>.js. English first, the others sorted by
+// the name they are shown with.
+const LANG_KEY = 'eli5-lang';
+const LANGS = Object.keys(I18N).sort((a, b) => a === 'en' ? -1 : b === 'en' ? 1 : I18N[a].name.localeCompare(I18N[b].name));
+// the English texts of the page are the ones written in index.html
+for (const el of $$('[data-i18n]')) if (!(el.dataset.i18n in I18N.en.t)) I18N.en.t[el.dataset.i18n] = el.innerHTML.trim();
+for (const el of $$('[data-i18n-aria]')) if (!(el.dataset.i18nAria in I18N.en.t)) I18N.en.t[el.dataset.i18nAria] = el.getAttribute('aria-label');
+let lang = 'en';
+function t(key, p = {}) {
+  const s = I18N[lang].t[key] ?? I18N.en.t[key] ?? key;
+  return s.replace(/\{(\w+)\}/g, (m, k) => k in p ? p[k] : m);
+}
+const sayers = new Set(), langHooks = [];
+// fills el with fn() now and again whenever the language changes
+function say(el, fn) { el._say = fn; sayers.add(el); el.innerHTML = fn(); }
+function setLang(code) {
+  if (!I18N[code]) code = 'en';
+  lang = code;
+  try { localStorage.setItem(LANG_KEY, code); } catch (e) { /* private mode */ }
+  document.documentElement.lang = I18N[code].lang;
+  for (const el of $$('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+  for (const el of $$('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const el of sayers) el.innerHTML = el._say();
+  for (const f of langHooks) f();
+}
+function startLang() {
+  let code = null;
+  try { code = localStorage.getItem(LANG_KEY); } catch (e) { /* private mode */ }
+  if (!I18N[code]) {
+    const alias = { bs: 'bhs', hr: 'bhs', sr: 'bhs', sh: 'bhs', cnr: 'bhs' };
+    for (const l of navigator.languages || [navigator.language || 'en']) {
+      const c = l.toLowerCase().split('-')[0], m = alias[c] || c;
+      if (I18N[m]) { code = m; break; }
+    }
+  }
+  return I18N[code] ? code : 'en';
+}
+
 // ---------- colours (canvas cannot read light-dark(), so mirror the CSS here) ----------
 let P = {};
 function palette() {
@@ -37,13 +76,24 @@ function fit(cv) {
 }
 const ease = t => t < .5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function fmt(n, dec = 1) {
-  const s = (Math.round(Math.abs(n) * 10 ** dec) / 10 ** dec).toString();
-  return (n < 0 && +s !== 0 ? '−' : '') + s;
+// numbers in the reader's language: 1.5 or 1,5; fixed = always show dec digits
+const numFormats = {};
+function fmt(n, dec = 1, fixed = false) {
+  const key = lang + dec + fixed;
+  const f = numFormats[key] || (numFormats[key] = new Intl.NumberFormat(I18N[lang].locale,
+    { maximumFractionDigits: dec, minimumFractionDigits: fixed ? dec : 0, useGrouping: false }));
+  const s = f.format(Math.abs(n));
+  return (n < 0 && /[1-9]/.test(s) ? '−' : '') + s;
 }
 function T(c, s, x, y, size = 14, color = P.ink, align = 'left', weight = 600, base = 'alphabetic') {
   c.font = `${weight} ${size}px Fredoka, Nunito, sans-serif`;
   c.fillStyle = color; c.textAlign = align; c.textBaseline = base; c.fillText(s, x, y);
+}
+// like T, but shrinks the text so that it is at most maxW wide (translations differ in length)
+function fitT(c, s, x, y, maxW, size = 14, color = P.ink, align = 'left', weight = 600, base = 'alphabetic') {
+  c.font = `${weight} ${size}px Fredoka, Nunito, sans-serif`;
+  const tw = c.measureText(s).width;
+  T(c, s, x, y, tw > maxW ? size * maxW / tw : size, color, align, weight, base);
 }
 function rr(c, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -181,8 +231,8 @@ class Machine {
     // conveyor belt
     c.strokeStyle = P.soft; c.lineWidth = 4; c.setLineDash([10, 8]); c.lineDashOffset = -this.spin * 8;
     line(c, 8, belt + r + 6, w - 8, belt + r + 6); c.setLineDash([]);
-    T(c, 'in', xIn, belt - r - 14, 16, P.soft, 'center');
-    T(c, 'out', xOut, belt - r - 14, 16, P.soft, 'center');
+    T(c, t('machine.in'), xIn, belt - r - 14, 16, P.soft, 'center');
+    T(c, t('machine.out'), xOut, belt - r - 14, 16, P.soft, 'center');
 
     // numbers travelling (drawn first, so the machine hides them while they are inside)
     if (j && j.t < 1) token(c, xIn + (mx + mw * .3 - xIn) * ease(j.t), belt, r, j.n, P.sun, '#1c2340');
@@ -206,11 +256,12 @@ class Machine {
     for (let i = 0; i < 3; i++) dot(c, mx + mw / 2 + (i - 1) * 20, my + 18 + sh, 6,
       busy && Math.floor(this.spin * 1.5 + i) % 3 === 0 ? P.sun : 'rgba(255,255,255,.3)');
     // the rule
+    const label = this.label === '?' ? '?' : t(this.label);   // label is a text key
     let fs = Math.min(34, mh * .22);
     c.font = `600 ${fs}px Fredoka, sans-serif`;
-    const tw = c.measureText(this.label).width;
+    const tw = c.measureText(label).width;
     if (tw > mw - 40) fs *= (mw - 40) / tw;
-    T(c, this.label, w / 2, my + mh * .45 + sh, fs, '#fff', 'center', 600, 'middle');
+    T(c, label, w / 2, my + mh * .45 + sh, fs, '#fff', 'center', 600, 'middle');
   }
 }
 
@@ -245,14 +296,14 @@ ctl.start = (() => {
       for (const x of H.trail) dot(c, F.sx(x), F.sy(f(x)) + 2, 3, 'rgba(255,255,255,.7)');
       const p = H.pos(F);
       critter(c, p.x, p.y, Math.min(30, w * .05), P.tomato, p.look);
-      if (H.done) T(c, 'Found the bottom!', w / 2, h * .12, Math.min(28, w * .055), P.ink, 'center');
+      if (H.done) fitT(c, t('start.found'), w / 2, h * .12, w - 24, Math.min(28, w * .055), P.ink, 'center');
     }
   };
 })();
 
 // 2. Number machine
 ctl.machine = (() => {
-  const rules = [{ l: '× 2, then + 1', f: x => x * 2 + 1 }, { l: '+ 10', f: x => x + 10 }, { l: '× itself', f: x => x * x }];
+  const rules = [{ l: 'rule.x2p1', f: x => x * 2 + 1 }, { l: 'rule.p10', f: x => x + 10 }, { l: 'rule.sq', f: x => x * x }];
   const m = new Machine($('#cv-machine'), rules[0].l, rules[0].f);
   const io = $('#m-io'), num = $('#m-num');
   let n = 3, demo = false;
@@ -279,20 +330,18 @@ ctl.machine = (() => {
 ctl.guess = (() => {
   const pairs = [[1, 1], [2, 4], [3, 7], [5, 13]];
   const m = new Machine($('#cv-guess'), '?', x => x * 3 - 2);
-  const opts = { a: { l: '+ 3', f: x => x + 3 }, b: { l: '× 3, then − 2', f: x => x * 3 - 2 }, c: { l: '× 2, then + 1', f: x => x * 2 + 1 } };
+  const opts = { a: { l: 'rule.p3', f: x => x + 3 }, b: { l: 'rule.x3m2', f: x => x * 3 - 2 }, c: { l: 'rule.x2p1', f: x => x * 2 + 1 } };
   let i = 0, idle = .5;
   $$('[data-guess]').forEach(b => b.addEventListener('click', () => {
     const o = opts[b.dataset.guess];
-    const rows = pairs.map(([a, r]) => {
-      const g = o.f(a), ok = g === r;
-      return `<tr><td>${a}</td><td>${g}</td><td>${r}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? '✓ same' : '✗ different'}</td></tr>`;
-    }).join('');
-    $('#g-out').innerHTML = `<table><tr><th>Goes in</th><th>“${o.l}” gives</th><th>Machine gives</th><th></th></tr>${rows}</table>`;
     const win = pairs.every(([a, r]) => o.f(a) === r);
-    $('#g-msg').textContent = win
-      ? 'You cracked it! The machine does × 3, then − 2. Finding a rule from examples is exactly what “learning” means for a computer.'
-      : 'Not quite: some answers are different. Try another rule!';
-    if (win) m.label = '× 3, then − 2';
+    say($('#g-out'), () => `<table><tr><th>${t('guess.in')}</th><th>${t('guess.gives', { rule: t(o.l) })}</th><th>${t('guess.machine')}</th><th></th></tr>${
+      pairs.map(([a, r]) => {
+        const g = o.f(a), ok = g === r;
+        return `<tr><td>${a}</td><td>${g}</td><td>${r}</td><td class="${ok ? 'ok' : 'bad'}">${t(ok ? 'guess.same' : 'guess.diff')}</td></tr>`;
+      }).join('')}</table>`);
+    say($('#g-msg'), () => t(win ? 'guess.win' : 'guess.lose'));
+    if (win) m.label = 'rule.x3m2';
   }));
   return {
     frame(dt) {
@@ -309,42 +358,42 @@ ctl.picture = (() => {
     { f: x => 2 * x + 1, yr: [0, 22] },
     { f: x => (x - 5) * (x - 5), yr: [0, 26] },
   ];
-  let mode = 0, t = 0;
+  let mode = 0, clock = 0;
   $$('[data-plot]').forEach(b => b.addEventListener('click', () => {
-    mode = +b.dataset.plot; t = 0;
+    mode = +b.dataset.plot; clock = 0;
     $$('[data-plot]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   }));
-  $('#p-again').addEventListener('click', () => { t = 0; });
+  $('#p-again').addEventListener('click', () => { clock = 0; });
   const D = .55, T2 = 11 * D + .8, T3 = T2 + 1.3;
   return {
-    enter() { t = 0; },
+    enter() { clock = 0; },
     frame(dt) {
-      t += dt; if (reduce && dt) t = 99;
+      clock += dt; if (reduce && dt) clock = 99;
       const g = fit(cv); if (!g) return;
       const { c, w, h } = g, M = modes[mode];
       const F = frame({ x: 50, y: 70, w: w - 76, h: h - 120 }, [0, 10], M.yr);
-      axes(c, F, 1, 5, 'what goes in →', '↑ what comes out');
-      if (t > T3 && mode === 1) {
-        c.globalAlpha = Math.min(1, (t - T3) * 1.5); land(c, F, M.f, 0, 10); c.globalAlpha = 1;
+      axes(c, F, 1, 5, t('picture.axisX'), t('picture.axisY'));
+      if (clock > T3 && mode === 1) {
+        c.globalAlpha = Math.min(1, (clock - T3) * 1.5); land(c, F, M.f, 0, 10); c.globalAlpha = 1;
       }
-      if (t > T3) { curvePath(c, F, M.f, 0, 10); c.strokeStyle = P.blue; c.lineWidth = 4; c.stroke(); }
-      const fine = Math.floor(clamp((t - T2) / .012, 0, 100));
-      for (let k = 0; k <= fine && t > T2; k++) dot(c, F.sx(k / 10), F.sy(M.f(k / 10)), 3, P.blue);
-      const shown = Math.min(10, Math.floor(t / D));
+      if (clock > T3) { curvePath(c, F, M.f, 0, 10); c.strokeStyle = P.blue; c.lineWidth = 4; c.stroke(); }
+      const fine = Math.floor(clamp((clock - T2) / .012, 0, 100));
+      for (let k = 0; k <= fine && clock > T2; k++) dot(c, F.sx(k / 10), F.sy(M.f(k / 10)), 3, P.blue);
+      const shown = Math.min(10, Math.floor(clock / D));
       for (let i = 0; i <= shown; i++) {
-        const px = F.sx(i), py = F.sy(M.f(i)), pop = clamp((t - i * D) * 6, 0, 1);
+        const px = F.sx(i), py = F.sy(M.f(i)), pop = clamp((clock - i * D) * 6, 0, 1);
         dot(c, px, py, 7 * pop, P.tomato);
       }
       let msg;
-      if (t < T2) {
+      if (clock < T2) {
         const i = shown, px = F.sx(i), py = F.sy(M.f(i));
         c.setLineDash([5, 5]); c.strokeStyle = P.tomato; c.lineWidth = 2;
         line(c, px, F.box.y + F.box.h, px, py); line(c, F.box.x, py, px, py); c.setLineDash([]);
-        msg = `${i} goes in  →  ${M.f(i)} comes out`;
-      } else if (t < T3) msg = 'Now lots of dots, close together…';
-      else msg = mode === 1 ? 'A valley! Which number gives the smallest answer?' : 'A straight line!';
-      T(c, msg, w / 2, 34, Math.min(24, w * .05), P.ink, 'center');
-      if (mode === 1 && t > T3 + .6) critter(c, F.sx(5), F.sy(0), Math.min(20, w * .04));
+        msg = t('picture.dot', { x: i, y: M.f(i) });
+      } else if (clock < T3) msg = t('picture.many');
+      else msg = t(mode === 1 ? 'picture.valley' : 'picture.line');
+      fitT(c, msg, w / 2, 34, w - 24, Math.min(24, w * .05), P.ink, 'center');
+      if (mode === 1 && clock > T3 + .6) critter(c, F.sx(5), F.sy(0), Math.min(20, w * .04));
     }
   };
 })();
@@ -353,12 +402,14 @@ ctl.picture = (() => {
 ctl.kick = (() => {
   const cv = $('#cv-kick'), sl = $('#k-str'), out = $('#k-val'), msg = $('#k-msg');
   let goal = 14, tries = [], shot = null, rest = null, party = 0;
-  sl.addEventListener('input', () => { out.textContent = sl.value; });
+  const showStrength = () => { out.textContent = fmt(+sl.value); };
+  sl.addEventListener('input', showStrength); langHooks.push(showStrength);
+  say(msg, () => t('kick.start', { goal }));
   $('#k-go').addEventListener('click', () => { if (!shot) shot = { s: +sl.value, land: +sl.value * 2, t: 0 }; });
   $('#k-move').addEventListener('click', () => {
     let g; do g = 8 + Math.floor(Math.random() * 15); while (g === goal);
     goal = g; tries = []; rest = null; shot = null;
-    msg.textContent = `The goal moved to ${goal} m. Start guessing again!`;
+    const g2 = goal; say(msg, () => t('kick.moved', { goal: g2 }));
   });
   return {
     frame(dt) {
@@ -367,9 +418,10 @@ ctl.kick = (() => {
         if (shot.t >= 1) {
           rest = shot.land; const miss = Math.abs(goal - rest);
           tries.push([shot.s, miss]);
-          msg.textContent = miss === 0
-            ? `GOAL! Strength ${shot.s} missed by 0 m, the smallest miss there is. You just did optimization!`
-            : `Strength ${shot.s}: the ball landed at ${rest} m. The goal is at ${goal} m, so you missed by ${miss} m. ${rest < goal ? 'Too soft!' : 'Too hard!'}`;
+          const sh = shot.s, land = rest, gl = goal;
+          say(msg, () => miss === 0
+            ? t('kick.hit', { s: fmt(sh) })
+            : t('kick.miss', { s: fmt(sh), land, goal: gl, miss }) + ' ' + t(land < gl ? 'kick.soft' : 'kick.hard'));
           if (miss === 0) party = 2;
           shot = null;
         }
@@ -393,7 +445,7 @@ ctl.kick = (() => {
       for (let k = 1; k <= 5; k++) line(c, gx, gy - gh + k * gh / 6, gx + 22, gy - gh + k * gh / 6);
       c.strokeStyle = P.dark ? '#fff' : P.ink; c.lineWidth = 4;
       line(c, gx, gy, gx, gy - gh); line(c, gx, gy - gh, gx + 24, gy - gh);
-      T(c, 'goal', gx, gy - gh - 10, 13, P.ink, 'center');
+      T(c, t('kick.goal'), gx, gy - gh - 10, 13, P.ink, 'center');
       critter(c, 26, gy, 16, P.blue, 1);
       // ball
       const br = 8;
@@ -407,7 +459,7 @@ ctl.kick = (() => {
         const ay = gy - gh - 32;
         c.setLineDash([4, 4]); c.strokeStyle = P.tomato; c.lineWidth = 2; line(c, bx, by - 10, bx, ay); c.setLineDash([]);
         arrow(c, bx, ay, gx, ay, P.tomato, 2.5);
-        T(c, `missed by ${Math.abs(goal - rest)} m`, (bx + gx) / 2, ay - 10, 14, P.tomato, 'center');
+        T(c, t('kick.missedBy', { miss: Math.abs(goal - rest) }), (bx + gx) / 2, ay - 10, 14, P.tomato, 'center');
       }
       if (party > 0) {
         for (let k = 0; k < 14; k++) {
@@ -417,9 +469,9 @@ ctl.kick = (() => {
       }
       // ---- the miss chart ----
       const F = frame({ x: 50, y: h * .6, w: w - 76, h: h * .3 }, [0, 12], [0, 20]);
-      T(c, 'Miss chart', 50, h * .53, 16, P.ink, 'left');
-      axes(c, F, 1, 5, 'how hard you kick →', '');
-      T(c, 'miss (m)', 10, h * .6 - 10, 12, P.soft, 'left');
+      T(c, t('kick.chart'), 50, h * .53, 16, P.ink, 'left');
+      axes(c, F, 1, 5, t('kick.axisX'), '');
+      T(c, t('kick.axisY'), 10, h * .6 - 10, 12, P.soft, 'left');
       tries.forEach(([s, m], i) => dot(c, F.sx(s), F.sy(m), i === tries.length - 1 ? 7 : 5, i === tries.length - 1 ? P.tomato : P.blue));
     }
   };
@@ -446,13 +498,15 @@ ctl.hiker = (() => {
   function write() {
     const x = H.x, L = f(x - .1), R = f(x + .1), d = R - L;
     if (isFlat(x)) {
-      info.innerHTML = `Left foot: <b>${L.toFixed(2)}</b> · Right foot: <b>${R.toFixed(2)}</b>. Both feet are at the same height: the ground is flat!<br><b>You found the bottom</b> at ${fmt(x, 1)}, after ${H.steps} steps. Height here: ${fmt(f(x), 2)}.`;
+      const n = H.steps;
+      say(info, () => t('hiker.feet', { xl: fmt(x - .1, 2), xr: fmt(x + .1, 2), l: fmt(L, 2, true), r: fmt(R, 2, true) }) + '<br>'
+        + t('hiker.flat') + '<br>' + t('hiker.found', { x: fmt(x, 1), n, h: fmt(f(x), 2) }));
       H.done = true; setAuto(false); return;
     }
-    const hi = d > 0 ? 'right' : 'left', go = d > 0 ? 'left' : 'right';
-    info.innerHTML = `You stand at <b>${fmt(x, 2)}</b>. Height here: <b>${f(x).toFixed(2)}</b><br>`
-      + `Left foot (${fmt(x - .1, 2)}): <b>${L.toFixed(2)}</b> · Right foot (${fmt(x + .1, 2)}): <b>${R.toFixed(2)}</b><br>`
-      + `The ${hi} foot is higher by <b>${Math.abs(d).toFixed(2)}</b>, so walk <b>${go}</b>. Step size: ${Math.abs(d).toFixed(2)} × 0.75 = <b>${(Math.abs(d) * .75).toFixed(2)}</b>`;
+    say(info, () => t('hiker.at', { x: fmt(x, 2), h: fmt(f(x), 2, true) }) + '<br>'
+      + t('hiker.feet', { xl: fmt(x - .1, 2), xr: fmt(x + .1, 2), l: fmt(L, 2, true), r: fmt(R, 2, true) }) + '<br>'
+      + t(d > 0 ? 'hiker.goLeft' : 'hiker.goRight', { d: fmt(Math.abs(d), 2, true) }) + ' '
+      + t('hiker.size', { d: fmt(Math.abs(d), 2, true), k: fmt(.75, 2), s: fmt(Math.abs(d) * .75, 2, true) }));
   }
   return {
     frame(dt) {
@@ -469,14 +523,14 @@ ctl.hiker = (() => {
       if (!H.moving && !H.done) {
         const dir = diff(H.x) > 0 ? -1 : 1;
         arrow(c, p.x + dir * (r + 6), p.y - r * 2.6, p.x + dir * (r + 50), p.y - r * 2.6 + 18, P.tomato, 3);
-        T(c, 'downhill', p.x + dir * (r + 30), p.y - r * 2.6 - 10, 13, P.ink, 'center');
+        T(c, t('hiker.downhill'), p.x + dir * (r + 30), p.y - r * 2.6 - 10, 13, P.ink, 'center');
       }
       critter(c, p.x, p.y, r, P.tomato, p.look);
       if (fog) {
         const gr = c.createRadialGradient(p.x, p.y - r, r * 2.2, p.x, p.y - r, r * 6);
         gr.addColorStop(0, P.fog + '0)'); gr.addColorStop(1, P.fog + '.96)');
         c.fillStyle = gr; c.fillRect(0, 0, w, h);
-        T(c, 'thick fog: you can only feel the ground under your feet', w / 2, 22, 13, P.soft, 'center');
+        fitT(c, t('hiker.fog'), w / 2, 22, w - 24, 13, P.soft, 'center');
       }
     }
   };
@@ -489,10 +543,10 @@ ctl.steps = (() => {
   const g2 = x => { const u = x - 5; return .012 * (u * u - 12) ** 2 + .3 * u + 1.5; };
   const dg2 = x => { const u = x - 5; return .048 * u * (u * u - 12) + .3; };
   const cfg = [
-    { t: 'Tiny steps', f, df, lr: .03, x0: 1, yr: [-1, 27], end: 'So slow… still not there!' },
-    { t: 'Good steps', f, df, lr: .3, x0: 1, yr: [-1, 27], end: 'Made it in a few steps!' },
-    { t: 'Giant steps', f, df, lr: 1.15, x0: 3.2, yr: [-1, 27], end: 'Whoops! Jumped right out!' },
-    { t: 'Two valleys', f: g2, df: dg2, lr: .5, x0: 9.3, yr: [0, 4.4], end: 'Stuck in the small valley!' },
+    { t: 'steps.tiny', f, df, lr: .03, x0: 1, yr: [-1, 27], end: 'steps.tinyEnd' },
+    { t: 'steps.good', f, df, lr: .3, x0: 1, yr: [-1, 27], end: 'steps.goodEnd' },
+    { t: 'steps.giant', f, df, lr: 1.15, x0: 3.2, yr: [-1, 27], end: 'steps.giantEnd' },
+    { t: 'steps.two', f: g2, df: dg2, lr: .5, x0: 9.3, yr: [0, 4.4], end: 'steps.twoEnd' },
   ];
   const pan = cfg.map(k => ({ k, H: new Hopper(k.f, k.df, k.lr, k.x0, .38), timer: 0, wait: 0 }));
   return {
@@ -517,13 +571,13 @@ ctl.steps = (() => {
         const q = p.H.pos(F);
         critter(c, q.x, q.y, Math.min(16, pw * .06), P.tomato, q.look);
         const fs = Math.min(18, pw * .075);
-        T(c, p.k.t, x0 + 12, y0 + 24, fs, P.ink, 'left');
-        T(c, `steps: ${p.H.steps}`, x0 + pw - 12, y0 + 24, fs * .8, P.soft, 'right', 500);
+        fitT(c, t(p.k.t), x0 + 12, y0 + 24, pw * .62, fs, P.ink, 'left');
+        fitT(c, t('steps.count', { n: p.H.steps }), x0 + pw - 12, y0 + 24, pw * .3, fs * .8, P.soft, 'right', 500);
         if (p.H.done) {
           c.font = `600 ${fs * .85}px Fredoka, sans-serif`;
-          const tw = c.measureText(p.k.end).width + 20;
+          const end = t(p.k.end), tw = Math.min(pw - 12, c.measureText(end).width + 20);
           rr(c, x0 + (pw - tw) / 2, y0 + 34, tw, fs * 1.6, 10); c.fillStyle = P.bg; c.fill();
-          T(c, p.k.end, x0 + pw / 2, y0 + 34 + fs * .8, fs * .85, P.tomato, 'center', 600, 'middle');
+          fitT(c, end, x0 + pw / 2, y0 + 34 + fs * .8, tw - 16, fs * .85, P.tomato, 'center', 600, 'middle');
         }
         c.restore();
       });
@@ -536,14 +590,15 @@ ctl.neuron = (() => {
   const cv = $('#cv-neuron'), v = {};
   const ids = ['n-sun', 'n-fr', 'n-ka', 'n-kb'], SCOUT = 40;
   function read() {
-    ids.forEach(i => { v[i] = +$('#' + i).value; $('#' + i + '-v').textContent = v[i]; });
+    ids.forEach(i => { v[i] = +$('#' + i).value; $('#' + i + '-v').textContent = fmt(v[i]); });
     const a = v['n-sun'] * v['n-ka'], b = v['n-fr'] * v['n-kb'], s = a + b;
     v.a = a; v.b = b; v.s = s;
-    $('#n-calc').innerHTML = `Logs: ${v['n-sun']} × ${v['n-ka']} kg = <b>${fmt(a)} kg</b> &nbsp;·&nbsp; Bottles: ${v['n-fr']} × ${v['n-kb']} kg = <b>${fmt(b)} kg</b><br>`
-      + `The raft carries ${fmt(a)} + ${fmt(b)} = <b>${fmt(s)} kg</b> → ${s >= SCOUT ? `40 kg or more: <b>it floats with a scout on it!</b>` : `less than 40 kg: <b>it sinks!</b> It needs ${fmt(SCOUT - s)} kg more.`}`;
+    $('#n-calc').innerHTML = t('neuron.calc', { n: v['n-sun'], k: fmt(v['n-ka']), a: fmt(a), m: v['n-fr'], j: fmt(v['n-kb']), b: fmt(b) }) + '<br>'
+      + t('neuron.total', { a: fmt(a), b: fmt(b), s: fmt(s) }) + ' → '
+      + (s >= SCOUT ? t('neuron.floats') : t('neuron.sinks', { more: fmt(SCOUT - s) }));
   }
-  ids.forEach(i => $('#' + i).addEventListener('input', read)); read();
-  let t = 0;
+  ids.forEach(i => $('#' + i).addEventListener('input', read)); read(); langHooks.push(read);
+  let clock = 0;
   function knob(c, x, y, r, val, max, label) {
     dot(c, x, y, r, P.bg); c.strokeStyle = P.ink; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
     const a = -Math.PI * 1.25 + val / max * Math.PI * 1.5;
@@ -553,32 +608,32 @@ ctl.neuron = (() => {
   }
   return {
     frame(dt) {
-      t += dt;
+      clock += dt;
       const g = fit(cv); if (!g) return;
       const { c, w, h } = g, narrow = w < 480;
       const ir = Math.min(36, w * .07), nr = Math.min(52, w * .09);
-      const ins = [{ x: ir + 16, y: h * .22, n: v['n-sun'], k: v['n-ka'], max: 10, col: P.sun, lab: 'logs', prod: v.a, sign: '+' },
-                   { x: ir + 16, y: h * .62, n: v['n-fr'], k: v['n-kb'], max: 3, col: P.blue, lab: 'bottles', prod: v.b, sign: '+' }];
+      const ins = [{ x: ir + 16, y: h * .22, n: v['n-sun'], k: v['n-ka'], max: 10, col: P.sun, lab: t('neuron.logsShort'), prod: v.a, sign: '+' },
+                   { x: ir + 16, y: h * .62, n: v['n-fr'], k: v['n-kb'], max: 3, col: P.blue, lab: t('neuron.bottlesShort'), prod: v.b, sign: '+' }];
       const N = { x: w * (narrow ? .6 : .58), y: h * .42 };
       const outX = w - 12;
       ins.forEach((p, i) => {
         c.strokeStyle = P.soft; c.lineWidth = 3; line(c, p.x, p.y, N.x, N.y);
         for (let k = 0; k < 3; k++) {             // little signals running along the wire
-          const s = (t * .45 + k / 3) % 1, x = p.x + (N.x - p.x) * s, y = p.y + (N.y - p.y) * s;
+          const s = (clock * .45 + k / 3) % 1, x = p.x + (N.x - p.x) * s, y = p.y + (N.y - p.y) * s;
           if (Math.hypot(x - p.x, y - p.y) > ir && Math.hypot(x - N.x, y - N.y) > nr) dot(c, x, y, 4, s < .5 ? p.col : P.tomato);
         }
         const kx = p.x + (N.x - p.x) * .5, ky = p.y + (N.y - p.y) * .5;
-        knob(c, kx, ky, Math.min(22, w * .04), p.k, p.max, `× ${p.k} kg`);
+        knob(c, kx, ky, Math.min(22, w * .04), p.k, p.max, `× ${fmt(p.k)} kg`);
         dot(c, p.x, p.y, ir, p.col);
         T(c, String(p.n), p.x, p.y + 1, ir * .9, i ? '#fff' : '#1c2340', 'center', 600, 'middle');
-        T(c, p.lab, p.x, p.y + ir + 18, 14, P.ink, 'center');
+        fitT(c, p.lab, p.x, p.y + ir + 18, (p.x - 4) * 2, 14, P.ink, 'center');
         const ex = p.x + (N.x - p.x) * .8, ey = p.y + (N.y - p.y) * .8;
         T(c, p.sign + fmt(p.prod), ex, ey + (i ? 24 : -14), 16, P.tomato, 'center');
       });
       // the neuron
-      const pulse = 1 + Math.sin(t * 4) * .03;
+      const pulse = 1 + Math.sin(clock * 4) * .03;
       dot(c, N.x, N.y, nr * pulse, P.machine);
-      T(c, 'add up', N.x, N.y - 8, nr * .32, '#fff', 'center', 600, 'middle');
+      fitT(c, t('neuron.addUp'), N.x, N.y - 8, nr * 1.7, nr * .32, '#fff', 'center', 600, 'middle');
       T(c, fmt(v.s), N.x, N.y + nr * .3, nr * .38, '#fff', 'center', 600, 'middle');
       // what comes out
       const ok = v.s >= SCOUT, lab = fmt(v.s) + ' kg', bw = narrow ? 82 : 104, bh = 44;
@@ -586,7 +641,7 @@ ctl.neuron = (() => {
       c.strokeStyle = P.soft; c.lineWidth = 3; line(c, N.x + nr, N.y, bx, N.y);
       rr(c, bx, N.y - bh / 2, bw, bh, 22); c.fillStyle = ok ? P.blue : P.tomato; c.fill();
       T(c, lab, bx + bw / 2, N.y + 1, narrow ? 15 : 18, '#fff', 'center', 600, 'middle');
-      T(c, 'raft carries', bx + bw / 2, N.y - bh / 2 - 10, 12, P.soft, 'center', 600);
+      fitT(c, t('neuron.carries'), bx + bw / 2, N.y - bh / 2 - 10, Math.min(bw + 40, (w - bx - bw / 2) * 2 - 8), 12, P.soft, 'center', 600);
       // the raft in the stream, with a 40 kg scout on board
       const wy = h * .84, wx = N.x - nr, lr = Math.min(13, h * .032, (w - N.x + nr) / 20), n = v['n-sun'];
       const f = v.s > 0 ? SCOUT / v.s : 9;                     // how much of the raft's strength the scout uses
@@ -597,8 +652,8 @@ ctl.neuron = (() => {
       critter(c, rx, cy - lr + (n ? 0 : lr), Math.min(16, h * .045), P.tomato, 0);
       c.fillStyle = P.dark ? 'rgba(80,140,255,.45)' : 'rgba(60,130,230,.38)'; c.fillRect(wx, wy, w - wx, h - wy);
       c.strokeStyle = P.dark ? '#7aa0ff' : '#3c82e6'; c.lineWidth = 2;
-      c.beginPath(); for (let x = wx; x <= w; x += 4) { const y = wy + Math.sin(x * .08 + t * 2) * 2; x === wx ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke();
-      T(c, ok ? 'floats!' : 'sinks!', rx + rw / 2 + 24, wy - 12, 15, ok ? P.blue : P.tomato, 'left');
+      c.beginPath(); for (let x = wx; x <= w; x += 4) { const y = wy + Math.sin(x * .08 + clock * 2) * 2; x === wx ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke();
+      T(c, t(ok ? 'neuron.floatsShort' : 'neuron.sinksShort'), rx + rw / 2 + 24, wy - 12, 15, ok ? P.blue : P.tomato, 'left');
     }
   };
 })();
@@ -618,14 +673,13 @@ ctl.learn = (() => {
   autoBtn.addEventListener('click', () => setAuto(!auto));
   $('#l-new').addEventListener('click', () => { setAuto(false); H.reset(Math.round((Math.random() < .5 ? .5 + Math.random() * 3.5 : 11.5 + Math.random() * 2.3) * 10) / 10); });
   sl.addEventListener('input', () => { setAuto(false); H.reset(+sl.value); });
+  langHooks.push(() => { shownAt = null; });
   function write() {
     const k = H.x;
     sl.value = k; kv.textContent = fmt(k, 1);
-    table.innerHTML = `<table><tr><th>Logs</th><th>Stones (kg)</th><th>Neuron guesses</th><th>Miss</th></tr>${
+    table.innerHTML = `<table><tr><th>${t('learn.thLogs')}</th><th>${t('learn.thStones')}</th><th>${t('learn.thGuess')}</th><th>${t('learn.thMiss')}</th></tr>${
       A.map((a, i) => `<tr><td>${a}</td><td>${PR[i]}</td><td>${fmt(a * k, 2)}</td><td>${fmt(Math.abs(a * k - PR[i]), 2)}</td></tr>`).join('')}</table>`;
-    msg.innerHTML = isFlat(k)
-      ? `Knob: <b>${fmt(k, 2)}</b> · Wrongness: <b>${fmt(W(k), 2)}</b><br><b>The neuron learned it: one log carries 8 kg!</b>`
-      : `Knob: <b>${fmt(k, 2)}</b> kg per log · Wrongness: <b>${fmt(W(k), 2)}</b> (${H.steps} steps so far)`;
+    msg.innerHTML = t(isFlat(k) ? 'learn.done' : 'learn.state', { k: fmt(k, 2), w: fmt(W(k), 2), n: H.steps });
   }
   return {
     frame(dt) {
@@ -638,8 +692,8 @@ ctl.learn = (() => {
       // left / top: the stone tests and the neuron's guess line
       const b1 = side ? { x: 50, y: 60, w: w / 2 - 80, h: h - 120 } : { x: 50, y: 50, w: w - 76, h: h / 2 - 100 };
       const F1 = frame(b1, [0, 6], [0, 50]);
-      T(c, 'Stone tests and guesses', b1.x, b1.y - 30, 15, P.ink);
-      axes(c, F1, 1, 10, 'logs →', '↑ kg carried');
+      fitT(c, t('learn.left'), b1.x, b1.y - 30, b1.w, 15, P.ink);
+      axes(c, F1, 1, 10, t('learn.axisX'), t('learn.axisY'));
       c.save(); rr(c, b1.x, b1.y, b1.w, b1.h, 0); c.clip();
       c.strokeStyle = P.blue; c.lineWidth = 3; line(c, F1.sx(0), F1.sy(0), F1.sx(6), F1.sy(6 * k));
       c.restore();
@@ -649,13 +703,13 @@ ctl.learn = (() => {
         dot(c, F1.sx(a), F1.sy(clamp(a * k, 0, 50)), 4, P.blue);
         dot(c, F1.sx(a), F1.sy(PR[i]), 7, P.ink);
       });
-      T(c, '● stone test   ┆ miss', b1.x + 8, b1.y + 16, 12, P.soft, 'left', 600);
+      T(c, t('learn.legend'), b1.x + 8, b1.y + 16, 12, P.soft, 'left', 600);
       // right / bottom: the wrongness valley
       const b2 = side ? { x: w / 2 + 40, y: 60, w: w / 2 - 66, h: h - 120 } : { x: 50, y: h / 2 + 40, w: w - 76, h: h / 2 - 90 };
       const F2 = frame(b2, [0, 14], [-18, 460]);
-      T(c, 'Wrongness for every knob', b2.x, b2.y - 30, 15, P.ink);
+      fitT(c, t('learn.right'), b2.x, b2.y - 30, b2.w, 15, P.ink);
       c.save(); rr(c, b2.x, b2.y, b2.w, b2.h, 0); c.clip(); land(c, F2, W, 0, 14); c.restore();
-      axes(c, F2, 2, 100, 'knob →', '↑ wrongness');
+      axes(c, F2, 2, 100, t('learn.knobAxis'), t('learn.wrongAxis'));
       for (const x of H.trail) dot(c, F2.sx(x), F2.sy(W(x)) + 3, 3, 'rgba(255,255,255,.85)');
       const p = H.pos(F2);
       critter(c, p.x, p.y, Math.min(18, b2.w * .06), P.tomato, p.look);
@@ -667,18 +721,20 @@ ctl.learn = (() => {
 ctl.network = (() => {
   const cv = $('#cv-network'), sizes = [3, 5, 5, 2];
   const Ws = [0, 1, 2].map(l => Array.from({ length: sizes[l] * sizes[l + 1] }, () => Math.random() * 2 - 1));
-  const inL = ['pointy ears?', 'whiskers?', 'barks?'], outL = ['cat', 'dog'];
-  let t = 0;
+  const inL = ['network.in1', 'network.in2', 'network.in3'], outL = ['network.cat', 'network.dog'];
+  let clock = 0;
   return {
     frame(dt) {
-      t += dt;
+      clock += dt;
       const g = fit(cv); if (!g) return;
       const { c, w, h } = g;
       c.font = '600 14px Fredoka, sans-serif';
-      const padL = c.measureText(inL[0]).width + 34, padR = 64;
+      const padL = Math.max(...inL.map(k => c.measureText(t(k)).width)) + 34;
+      c.font = '600 16px Fredoka, sans-serif';
+      const padR = Math.max(...outL.map(k => c.measureText(t(k)).width)) + 40;
       const xs = sizes.map((_, l) => padL + (w - padL - padR) * l / 3);
       const pos = sizes.map((n, l) => Array.from({ length: n }, (_, i) => ({ x: xs[l], y: h * (.5 + (i - (n - 1) / 2) * Math.min(.18, .8 / n)) })));
-      const per = 2.6, ph = reduce ? -1 : (t % per) / per * 4;
+      const per = 2.6, ph = reduce ? -1 : (clock % per) / per * 4;
       for (let l = 0; l < 3; l++) {
         const m = sizes[l];
         pos[l + 1].forEach((b, j) => pos[l].forEach((a, i) => {
@@ -695,10 +751,10 @@ ctl.network = (() => {
         dot(c, n.x, n.y, nr + (lit ? 3 : 0), lit ? P.sun : P.bg);
         c.strokeStyle = P.ink; c.lineWidth = 2.5; c.beginPath(); c.arc(n.x, n.y, nr, 0, TAU); c.stroke();
       }));
-      pos[0].forEach((n, i) => T(c, inL[i], n.x - nr - 8, n.y + 5, 14, P.ink, 'right'));
-      pos[3].forEach((n, i) => T(c, outL[i], n.x + nr + 8, n.y + 5, 16, P.ink, 'left'));
-      T(c, 'what goes in', xs[0], h * .08, 13, P.soft, 'center');
-      T(c, 'what comes out', xs[3], h * .08, 13, P.soft, 'center');
+      pos[0].forEach((n, i) => T(c, t(inL[i]), n.x - nr - 8, n.y + 5, 14, P.ink, 'right'));
+      pos[3].forEach((n, i) => T(c, t(outL[i]), n.x + nr + 8, n.y + 5, 16, P.ink, 'left'));
+      T(c, t('network.inTitle'), xs[0], h * .08, 13, P.soft, 'center');
+      T(c, t('network.outTitle'), xs[3], h * .08, 13, P.soft, 'center');
     }
   };
 })();
@@ -777,7 +833,8 @@ ctl.demo = (() => {
     for (const d of data) { const p = forward(d.x, d.y); if ((p > .5) === (d.l === 1)) ok++; wrong += (p - d.l) ** 2; }
     return { ok, wrong: wrong / data.length };
   }
-  const setRun = v => { run = v; runBtn.textContent = v ? 'Pause' : 'Start learning'; };
+  const setRun = v => { run = v; runBtn.textContent = t(v ? 'demo.pause' : 'demo.start'); };
+  langHooks.push(() => setRun(run));
   runBtn.addEventListener('click', () => setRun(!run));
   $('#d-new').addEventListener('click', () => { newNet(); setRun(false); });
   $$('[data-pat]').forEach(b => b.addEventListener('click', () => {
@@ -807,7 +864,7 @@ ctl.demo = (() => {
         if (hist.length > 600) hist = hist.filter((_, i) => i % 2 === 0);
       }
       const st = stats();
-      msg.innerHTML = `Practice rounds: <b>${rounds}</b> · Fish it gets right: <b>${st.ok} / ${data.length}</b>`;
+      msg.innerHTML = t('demo.msg', { n: rounds, ok: st.ok, all: data.length });
       const g = fit(cv); if (!g) return;
       const { c, w, h } = g;
       const chartH = 64, s = Math.max(60, Math.min(w - 24, h - chartH - 36));
@@ -830,12 +887,14 @@ ctl.demo = (() => {
       }
       c.restore();
       if (!rounds) {
-        rr(c, w / 2 - 140, box.y + s / 2 - 22, 280, 44, 22); c.fillStyle = P.bg; c.fill();
-        T(c, 'Random knobs: it is just guessing', w / 2, box.y + s / 2 + 1, 15, P.ink, 'center', 600, 'middle');
+        c.font = '600 15px Fredoka, Nunito, sans-serif';
+        const pw2 = Math.min(s - 20, c.measureText(t('demo.random')).width + 40);
+        rr(c, w / 2 - pw2 / 2, box.y + s / 2 - 22, pw2, 44, 22); c.fillStyle = P.bg; c.fill();
+        fitT(c, t('demo.random'), w / 2, box.y + s / 2 + 1, pw2 - 30, 15, P.ink, 'center', 600, 'middle');
       }
       // the wrongness line
       const cy = box.y + s + 26, cx = box.x, cw = s;
-      T(c, 'wrongness', cx, cy - 6, 12, P.soft, 'left', 600);
+      T(c, t('demo.wrong'), cx, cy - 6, 12, P.soft, 'left', 600);
       c.strokeStyle = P.line; c.lineWidth = 1; line(c, cx, cy + chartH - 20, cx + cw, cy + chartH - 20);
       if (hist.length > 1) {
         const mx = Math.max(.3, ...hist);
@@ -855,7 +914,7 @@ function setCur(i) {
   cur = i;
   bar.style.width = ((i + 1) / slides.length * 100) + '%';
   count.textContent = `${i + 1} / ${slides.length}`;
-  part.textContent = slides[i].dataset.part;
+  part.textContent = t(slides[i].dataset.part);
   $('#prev').disabled = i === 0; $('#next').disabled = i === slides.length - 1;
   try { history.replaceState(null, '', '#' + slides[i].id); } catch (e) { /* sandboxed */ }
   const k = ctl[slides[i].id]; if (k && k.enter) k.enter();
@@ -879,6 +938,19 @@ function fromHash() {
 window.addEventListener('hashchange', () => go(fromHash()));
 const resizeObs = new ResizeObserver(() => { if (cur >= 0) deck.scrollTo({ left: cur * deck.clientWidth, behavior: 'instant' }); });
 resizeObs.observe(deck);
+// ---------- language picker: buttons on the first slide, a menu in the top bar ----------
+const langMenu = $('#lang-menu'), langButtons = $('#lang-buttons');
+langMenu.innerHTML = LANGS.map(c => `<option value="${c}" lang="${I18N[c].lang}">${I18N[c].name}</option>`).join('');
+langButtons.innerHTML = LANGS.map(c => `<button type="button" data-lang="${c}" lang="${I18N[c].lang}">${I18N[c].name}</button>`).join('');
+langMenu.addEventListener('change', () => setLang(langMenu.value));
+langButtons.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) setLang(b.dataset.lang); });
+langHooks.push(() => {
+  langMenu.value = lang;
+  for (const b of langButtons.children) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+  if (cur >= 0) part.textContent = t(slides[cur].dataset.part);
+});
+setLang(startLang());
+
 const first = fromHash();
 deck.scrollTo({ left: first * deck.clientWidth, behavior: 'instant' });
 setCur(first);
